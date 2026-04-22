@@ -17,7 +17,32 @@ export function AdminDashboard({ onLogout }) {
   const [loading, setLoading] = useState(true);
 
   // New HSA form state
-  const [newHsa, setNewHsa] = useState({ name: "", phone: "", area: "AREA1", pin: "" });
+  const [newHsa, setNewHsa] = useState({ name: "", phone: "", area: "AREA1" });
+  const [hsaErrors, setHsaErrors] = useState({});
+
+  const validateHsa = () => {
+    const errs = {};
+    const trimmedName = newHsa.name.trim();
+    const digits = newHsa.phone.replace(/\D/g, "");
+
+    if (!trimmedName)
+      errs.name = "Full name is required.";
+    else if (trimmedName.length < 2)
+      errs.name = "Name must be at least 2 characters.";
+
+    if (!newHsa.phone.trim())
+      errs.phone = "Phone number is required.";
+    else if (digits.length < 10)
+      errs.phone = "Enter a valid 10-digit phone number.";
+    else if (digits.length > 12)
+      errs.phone = "Phone number is too long.";
+
+    if (!newHsa.area)
+      errs.area = "Please assign an area.";
+
+    setHsaErrors(errs);
+    return Object.keys(errs).length === 0;
+  };
 
   const fetchStats = async () => {
     try {
@@ -63,6 +88,7 @@ export function AdminDashboard({ onLogout }) {
   }, [section]);
 
   const handleCreateHsa = async () => {
+    if (!validateHsa()) return;          // stop if validation fails
     try {
       const res = await fetch(`${API_BASE}/admin/hsas`, {
         method: "POST",
@@ -72,8 +98,9 @@ export function AdminDashboard({ onLogout }) {
       if (res.ok) {
         show("HSA created successfully!");
         setAddHSAModal(false);
-        setNewHsa({ name: "", phone: "", area: "AREA1", pin: "" });
-        fetchHsas(); // refresh list
+        setNewHsa({ name: "", phone: "", area: "AREA1" });
+        setHsaErrors({});
+        fetchHsas();
       } else {
         const d = await res.json();
         show(d.error || "Failed to create HSA", "error");
@@ -336,29 +363,78 @@ export function AdminDashboard({ onLogout }) {
       </main>
 
       {addHSAModal && (
-        <Modal title="Add New HSA" onClose={() => setAddHSAModal(false)}
-          footer={<>
-            <button className="btn btn-ghost" onClick={() => setAddHSAModal(false)}>Cancel</button>
-            <button className="btn btn-primary" onClick={handleCreateHsa}>Create HSA</button>
-          </>}>
-          <div className="field" style={{ marginBottom: 12 }}>
-            <label className="label" style={{ display: "block", fontSize: 12, marginBottom: 4, color: COLORS.slate }}>Full Name</label>
-            <input className="input" placeholder="Ramesh Kumar" value={newHsa.name} onChange={e => setNewHsa({ ...newHsa, name: e.target.value })} style={{ width: "100%", padding: 10, borderRadius: 8, border: "1px solid #ddd" }} />
+        <Modal
+          title="Add New HSA"
+          onClose={() => { setAddHSAModal(false); setHsaErrors({}); setNewHsa({ name: "", phone: "", area: "AREA1" }); }}
+          footer={
+            <>
+              <button className="btn btn-ghost" onClick={() => { setAddHSAModal(false); setHsaErrors({}); setNewHsa({ name: "", phone: "", area: "AREA1" }); }}>Cancel</button>
+              <button className="btn btn-primary" onClick={handleCreateHsa}>Create HSA</button>
+            </>
+          }
+        >
+          {/* Name */}
+          <div className="field" style={{ marginBottom: 16 }}>
+            <label className="label" style={{ display: "block", fontSize: 12, marginBottom: 4, color: COLORS.slate }}>
+              Full Name <span style={{ color: "#e53e3e" }}>*</span>
+            </label>
+            <input
+              className="input"
+              placeholder="e.g. Ramesh Kumar"
+              value={newHsa.name}
+              onChange={e => { setNewHsa({ ...newHsa, name: e.target.value }); setHsaErrors(prev => ({ ...prev, name: "" })); }}
+              style={{ width: "100%", padding: 10, borderRadius: 8, border: `1px solid ${hsaErrors.name ? "#e53e3e" : "#ddd"}`, transition: "border-color 0.2s" }}
+            />
+            {hsaErrors.name && (
+              <p style={{ margin: "5px 0 0", fontSize: 12, color: "#e53e3e" }}>⚠ {hsaErrors.name}</p>
+            )}
           </div>
-          <div className="field" style={{ marginBottom: 12 }}>
-            <label className="label" style={{ display: "block", fontSize: 12, marginBottom: 4, color: COLORS.slate }}>Phone Number</label>
-            <input className="input" placeholder="+91 99887 76655" value={newHsa.phone} onChange={e => setNewHsa({ ...newHsa, phone: e.target.value })} style={{ width: "100%", padding: 10, borderRadius: 8, border: "1px solid #ddd" }} />
+
+          {/* Phone */}
+          <div className="field" style={{ marginBottom: 16 }}>
+            <label className="label" style={{ display: "block", fontSize: 12, marginBottom: 4, color: COLORS.slate }}>
+              Phone Number <span style={{ color: "#e53e3e" }}>*</span>
+            </label>
+            <input
+              className="input"
+              placeholder="e.g. 9988776655"
+              value={newHsa.phone}
+              maxLength={13}
+              onChange={e => {
+                // Allow digits, +, spaces only
+                const val = e.target.value.replace(/[^0-9+ ]/g, "");
+                setNewHsa({ ...newHsa, phone: val });
+                setHsaErrors(prev => ({ ...prev, phone: "" }));
+              }}
+              style={{ width: "100%", padding: 10, borderRadius: 8, border: `1px solid ${hsaErrors.phone ? "#e53e3e" : "#ddd"}`, transition: "border-color 0.2s" }}
+            />
+            {hsaErrors.phone && (
+              <p style={{ margin: "5px 0 0", fontSize: 12, color: "#e53e3e" }}>⚠ {hsaErrors.phone}</p>
+            )}
           </div>
-          <div className="field" style={{ marginBottom: 12 }}>
-            <label className="label" style={{ display: "block", fontSize: 12, marginBottom: 4, color: COLORS.slate }}>Assign Area</label>
-            <select className="input select" value={newHsa.area} onChange={e => setNewHsa({ ...newHsa, area: e.target.value })} style={{ width: "100%", padding: 10, borderRadius: 8, border: "1px solid #ddd" }}>
+
+          {/* Area */}
+          <div className="field" style={{ marginBottom: 8 }}>
+            <label className="label" style={{ display: "block", fontSize: 12, marginBottom: 4, color: COLORS.slate }}>
+              Assign Area <span style={{ color: "#e53e3e" }}>*</span>
+            </label>
+            <select
+              className="input select"
+              value={newHsa.area}
+              onChange={e => { setNewHsa({ ...newHsa, area: e.target.value }); setHsaErrors(prev => ({ ...prev, area: "" })); }}
+              style={{ width: "100%", padding: 10, borderRadius: 8, border: `1px solid ${hsaErrors.area ? "#e53e3e" : "#ddd"}`, transition: "border-color 0.2s" }}
+            >
               {AREAS.map(a => <option key={a}>{a}</option>)}
             </select>
+            {hsaErrors.area && (
+              <p style={{ margin: "5px 0 0", fontSize: 12, color: "#e53e3e" }}>⚠ {hsaErrors.area}</p>
+            )}
           </div>
-          <div className="field" style={{ marginBottom: 12 }}>
-            <label className="label" style={{ display: "block", fontSize: 12, marginBottom: 4, color: COLORS.slate }}>Set PIN (HSA Login)</label>
-            <input className="input" type="password" placeholder="6-digit PIN" maxLength={6} value={newHsa.pin} onChange={e => setNewHsa({ ...newHsa, pin: e.target.value })} style={{ width: "100%", padding: 10, borderRadius: 8, border: "1px solid #ddd" }} />
-          </div>
+
+          {/* Required note */}
+          <p style={{ fontSize: 11, color: COLORS.slate, marginTop: 14 }}>
+            <span style={{ color: "#e53e3e" }}>*</span> Required fields
+          </p>
         </Modal>
       )}
     </div>
